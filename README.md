@@ -23,3 +23,9 @@ Double-click `index.html` to open it in your browser. You need an internet conne
 2. Player 2 opens the link (or taps **Online Game**, types the code and taps **Join**).
 3. Keep both pages open during the game. Phones are kept awake while playing.
 4. If two devices cannot connect (strict Wi-Fi or mobile networks), try mobile data or a phone hotspot. For an extra free fallback, sign up for a free Open Relay account and paste its TURN details into the `TURN` list near the top of the online section in `index.html`.
+
+## Special events
+On special dates (New Year, Spectacular Spring on 1 May, Easter, Awesome Autumn on 1 September, Halloween and Christmas) a visitor knocks on the door on the main menu and gives bonus points, once per event. Easter moves every year, so the game works out the date itself. To preview an event, add `?event=easter` (or `xmas`, `halloween`, `spring`, `autumn`, `newyear`) to the end of the game link. Preview mode gives no points.
+
+## Board views
+The **View** button under the board switches between **Flat**, **Tilt** (the board leans back and the pieces stand up) and **3D** (a real 3D board you can spin with a finger or the mouse, and zoom with a pinch or the scroll wheel). Tap or click a square in any view to play. If a device cannot run real 3D, the game stays on Tilt instead. Your choice is remembered.

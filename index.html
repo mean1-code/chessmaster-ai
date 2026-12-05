@@ -59,6 +59,11 @@ button,.sq{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .evnext{text-align:center;color:var(--dim);font-size:.9rem;margin:.6rem 0 1rem}
 .evbox{border:2px solid var(--purple);border-radius:14px;padding:1.2rem;margin:1rem 0;text-align:center;background:var(--panel)}
 .evbig{font-size:4rem;line-height:1.1}
+.pc{display:block;line-height:1}
+#board.tilt{overflow:visible;transform-style:preserve-3d;transform:perspective(1100px) rotateX(46deg) scale(.9);transform-origin:50% 70%;margin:3.2rem auto -9%;box-shadow:0 16px 0 #12141a,0 28px 24px rgba(0,0,0,.55)}
+#board.tilt .sq{transform-style:preserve-3d}
+#board.tilt .pc,#board.tilt .tok{transform:translateY(-14%) rotateX(-46deg);transform-origin:50% 100%;filter:drop-shadow(0 8px 4px rgba(0,0,0,.55))}
+#board3d{--s:min(92vw,68vh,560px);width:var(--s);height:var(--s);margin:0 auto;border-radius:6px;touch-action:none;cursor:grab}
 .credit{text-align:center;color:var(--dim);font-size:.85rem;margin-top:1.8rem;line-height:1.5}
 .mb{--s:min(80vw,320px);width:var(--s);height:var(--s);margin:.8rem auto;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border:2px solid var(--line);border-radius:6px;overflow:hidden}
 .setgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem;margin:1rem 0}
@@ -184,6 +189,7 @@ input[type=range]{accent-color:var(--teal);width:100%}
 <section id="game" class="screen">
   <div class="bar"><span id="topName"></span><span class="clock" id="clkTop"></span></div>
   <div id="board" role="grid" aria-label="Chess board"></div>
+  <div id="board3d" style="display:none" aria-label="3D chess board. Drag to turn it, pinch or scroll to zoom."></div>
   <div class="bar"><span id="botName"></span><span class="clock" id="clkBot"></span></div>
   <div id="coach" aria-live="polite"></div>
   <div class="row" id="revRow"><button id="revBtn" class="go" onclick="reverseBad()" style="display:none">Reverse my move</button><button id="keepBtn" onclick="keepBad()" style="display:none">Keep it</button></div>
@@ -204,6 +210,7 @@ input[type=range]{accent-color:var(--teal);width:100%}
     <button id="nextBtn" class="go" onclick="nextDrill()" style="display:none">Next</button>
     <button id="undoBtn" onclick="undo()">Undo</button>
     <button onclick="toggleSound()" id="sndBtn">Sound: on</button>
+    <button id="viewBtn" onclick="cycleView()">View: Flat</button>
     <button onclick="toggleVoice()" id="voiceBtn">Voice: on</button>
     <button onclick="speak(lastSpoken,true)">Repeat</button>
     <button id="newBtn" onclick="startGame()">New game</button>
@@ -216,6 +223,7 @@ input[type=range]{accent-color:var(--teal);width:100%}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const GLYPH={p:'\u265F\uFE0E',n:'\u265E',b:'\u265D',r:'\u265C',q:'\u265B',k:'\u265A'};
@@ -341,6 +349,7 @@ function render(){
   else if(!over)$('status').textContent=thinking?'AI is thinking...':(turn==='w'?'White':'Black')+' to move'+(inCheck?' - check!':'');
   renderClocks();
   $('revBtn').style.display=$('keepBtn').style.display=badPending?'':'none';
+  if(view==='3d')render3D();
 }
 function clickSq(name){
   if(over||thinking||(solo()&&game.turn()!==human)||(mode==='drill'&&drill.done)||badPending)return;
@@ -732,6 +741,105 @@ function evOpenDoor(){
   $('evReward').textContent=t;speak(t);
 }
 
+/* ---------- Tilt view and real 3D view ---------- */
+let view='flat',T3=null;
+try{view=localStorage.getItem('cm_view')||'flat'}catch(e){}
+const VIEWN={flat:'Flat',tilt:'Tilt','3d':'3D'};
+function can3d(){try{return typeof THREE!=='undefined'&&!!document.createElement('canvas').getContext('webgl')}catch(e){return false}}
+function cycleView(){
+  let n={flat:'tilt',tilt:'3d','3d':'flat'}[view]||'flat';
+  if(n==='3d'&&!can3d()){n='flat';say('Sorry, real 3D does not work on this device or browser. Staying with the flat board.',true);logLine('Coach','Real 3D does not work on this device or browser.')}
+  setView(n);
+}
+function setView(v){
+  if(v==='3d'&&!can3d())v='tilt';
+  view=v;try{localStorage.setItem('cm_view',v)}catch(e){}
+  $('board').classList.toggle('tilt',v==='tilt');
+  $('board').style.display=v==='3d'?'none':'';$('board3d').style.display=v==='3d'?'block':'none';
+  $('viewBtn').textContent='View: '+VIEWN[v];
+  if(v==='3d'){try{init3d();render3D();loop3d()}catch(e){view='tilt';$('board3d').style.display='none';$('board').style.display='';$('board').classList.add('tilt');$('viewBtn').textContent='View: Tilt'}}
+}
+const mat3=c=>T3.mats[c]||(T3.mats[c]=new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.1}));
+function specs(){
+  const cy=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,24),sp=r=>new THREE.SphereGeometry(r,20,16),co=(r,h)=>new THREE.ConeGeometry(r,h,24),bx=(a,b,c)=>new THREE.BoxGeometry(a,b,c);
+  const base=[cy(.36,.4,.12),.06];
+  return {
+    p:[base,[cy(.14,.25,.4),.32],[sp(.2),.62]],
+    r:[base,[cy(.24,.3,.55),.4],[cy(.32,.26,.14),.74],[cy(.2,.2,.1),.84]],
+    n:[base,[cy(.2,.3,.45),.34],[bx(.26,.42,.34),.72,0,-.02],[bx(.2,.2,.3),.62,0,-.25],[co(.07,.15),.98,0,.05]],
+    b:[base,[co(.28,.65),.45],[sp(.18),.82],[sp(.06),1.03]],
+    q:[base,[co(.3,.8),.52],[new THREE.TorusGeometry(.2,.05,10,24),.95,0,0,Math.PI/2],[sp(.1),1.06]],
+    k:[base,[co(.3,.85),.55],[cy(.2,.26,.1),.98],[bx(.1,.35,.1),1.2],[bx(.28,.1,.1),1.22]]
+  };
+}
+function init3d(){
+  if(T3)return;
+  const el=$('board3d'),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,100);
+  const r=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  r.setPixelRatio(Math.min(window.devicePixelRatio||1,2));r.shadowMap.enabled=true;
+  el.appendChild(r.domElement);r.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:none';
+  sc.add(new THREE.AmbientLight(0xffffff,.7));
+  const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(-5,12,6);dl.castShadow=true;dl.shadow.mapSize.set(1024,1024);
+  const sh=dl.shadow.camera;sh.left=-7;sh.bottom=-7;sh.right=7;sh.top=7;sc.add(dl);
+  T3={el,sc,cam,r,mats:{},az:0,po:1,rad:14,ptrs:new Map(),moved:0,pd:0,pieces:[],sqs:[],flip:null,w:0,run:false,ray:new THREE.Raycaster()};
+  T3.spec=specs();
+  T3.dot=new THREE.CylinderGeometry(.16,.16,.04,20);T3.ring=new THREE.RingGeometry(.32,.42,32);T3.ov=new THREE.BoxGeometry(1,.02,1);
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(8.8,.3,8.8),mat3('#1b1e27'));frame.position.y=-.25;frame.receiveShadow=true;sc.add(frame);
+  T3.bd=new THREE.Group();sc.add(T3.bd);T3.pg=new THREE.Group();sc.add(T3.pg);
+  const bg=new THREE.BoxGeometry(1,.2,1);
+  for(let f=0;f<8;f++)for(let n=1;n<=8;n++){const m=new THREE.Mesh(bg,mat3('#888888'));m.position.set(f-3.5,0,3.5-(n-1));m.receiveShadow=true;m.userData={f:f,n:n,sq:'abcdefgh'[f]+n};T3.bd.add(m);T3.sqs.push(m)}
+  bind3d();window.addEventListener('resize',()=>{if(view==='3d')render3D()});
+}
+function cam3d(){
+  const c=T3.cam,r=T3.rad,a=T3.az,o=T3.po;
+  c.position.set(r*Math.sin(o)*Math.sin(a),r*Math.cos(o),r*Math.sin(o)*Math.cos(a));c.lookAt(0,0,0);
+}
+function loop3d(){
+  if(!T3||T3.run)return;T3.run=true;
+  const f=()=>{if(view!=='3d'){T3.run=false;return}cam3d();T3.r.render(T3.sc,T3.cam);requestAnimationFrame(f)};f();
+}
+function render3D(){
+  if(!T3||view!=='3d'||!game)return;
+  const w=T3.el.clientWidth;if(w&&w!==T3.w){T3.w=w;T3.r.setSize(w,w,false)}
+  const ST=setById(curSet),flip=solo()&&human==='b';
+  if(T3.flip!==flip){T3.flip=flip;T3.az=flip?Math.PI:0}
+  T3.sqs.forEach(m=>{m.material=mat3((m.userData.f+m.userData.n)%2?ST.dark:ST.light)});
+  const P=T3.pg;while(P.children.length)P.remove(P.children[0]);T3.pieces=[];
+  const X=q=>q.charCodeAt(0)-97-3.5,Z=q=>3.5-(+q[1]-1);let k=0;
+  const ov=(col,q,sz)=>{const m=new THREE.Mesh(T3.ov,mat3(col));m.scale.set(sz,1,sz);m.position.set(X(q),.115+.003*(k++),Z(q));P.add(m)};
+  if(game.in_check()){for(let f=0;f<8;f++)for(let n=1;n<=8;n++){const q='abcdefgh'[f]+n,p=game.get(q);if(p&&p.type==='k'&&p.color===game.turn())ov('#ff2e4d',q,.98)}}
+  if(last){ov('#9b5cff',last.from,.96);ov('#9b5cff',last.to,.96)}
+  if(sug){ov('#ffd166',sug.from,.98);ov('#ffd166',sug.to,.98)}
+  if(sel)ov('#19e6d0',sel,.98);
+  if(sel&&helpOn())game.moves({square:sel,verbose:true}).forEach(m=>{
+    if(m.captured){const r=new THREE.Mesh(T3.ring,mat3('#19e6d0'));r.rotation.x=-Math.PI/2;r.position.set(X(m.to),.125,Z(m.to));P.add(r)}
+    else{const d=new THREE.Mesh(T3.dot,mat3('#19e6d0'));d.position.set(X(m.to),.13,Z(m.to));P.add(d)}});
+  for(let f=0;f<8;f++)for(let n=1;n<=8;n++){
+    const q='abcdefgh'[f]+n,p=game.get(q);if(!p)continue;
+    const m=mat3(p.color==='w'?(ST.sym?ST.wc:'#f1f4fb'):(ST.sym?ST.bc:'#3d4466')),G=new THREE.Group();
+    T3.spec[p.type].forEach(s=>{const e=new THREE.Mesh(s[0],m);e.position.set(s[2]||0,s[1],s[3]||0);e.rotation.x=s[4]||0;e.castShadow=true;G.add(e)});
+    G.rotation.y=p.color==='w'?0:Math.PI;G.position.set(X(q),.1,Z(q));G.userData.sq=q;P.add(G);T3.pieces.push(G);
+  }
+}
+function pick3d(e){
+  const c=T3.r.domElement,b=c.getBoundingClientRect();
+  T3.ray.setFromCamera({x:((e.clientX-b.left)/b.width)*2-1,y:-((e.clientY-b.top)/b.height)*2+1},T3.cam);
+  const hits=T3.ray.intersectObjects(T3.bd.children.concat(T3.pieces),true);
+  if(!hits.length)return;let o=hits[0].object;while(o&&!(o.userData&&o.userData.sq))o=o.parent;
+  if(o)clickSq(o.userData.sq);
+}
+function bind3d(){
+  const c=T3.r.domElement,cl=(v,a,b)=>Math.min(b,Math.max(a,v));
+  c.addEventListener('pointerdown',e=>{try{c.setPointerCapture(e.pointerId)}catch(x){}T3.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(T3.ptrs.size===1)T3.moved=0;T3.pd=0});
+  c.addEventListener('pointermove',e=>{
+    const p=T3.ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+    if(T3.ptrs.size===1){T3.az-=dx*.01;T3.po=cl(T3.po-dy*.008,.15,1.45);T3.moved+=Math.abs(dx)+Math.abs(dy)}
+    else if(T3.ptrs.size===2){const v=[...T3.ptrs.values()],d=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y);if(T3.pd)T3.rad=cl(T3.rad*T3.pd/d,8,22);T3.pd=d;T3.moved+=99}});
+  const up=e=>{const had=T3.ptrs.delete(e.pointerId);T3.pd=0;if(had&&e.type==='pointerup'&&T3.ptrs.size===0&&T3.moved<8)pick3d(e)};
+  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  c.addEventListener('wheel',e=>{e.preventDefault();T3.rad=cl(T3.rad*(1+e.deltaY*.001),8,22)},{passive:false});
+}
+
 /* ---------- Chess sets ---------- */
 const SETS=[
 {id:'classic',name:'Classic Modern',cost:0,desc:'Clean, minimal pieces. The default set.',light:'#3a4052',dark:'#262a37'},
@@ -749,7 +857,7 @@ function ink(h){const n=parseInt(h.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;retur
 function setById(id){return SETS.find(x=>x.id===id)||SETS[0]}
 function pieceEl(d,p,ST){
   if(ST.sym){const t=document.createElement('span');t.className='tok '+(p.color==='w'?'tw':'tb');t.style.setProperty('--tc',p.color==='w'?ST.wc:ST.bc);t.textContent=ST.sym[p.type];d.appendChild(t)}
-  else{d.textContent=GLYPH[p.type];d.classList.add(p.color==='w'?'pw':'pb')}
+  else{const sp=document.createElement('span');sp.className='pc';sp.textContent=GLYPH[p.type];d.appendChild(sp);d.classList.add(p.color==='w'?'pw':'pb')}
 }
 function addPoints(n){
   const old=points;points+=n;showPts();
@@ -809,6 +917,7 @@ function toggleSound(){sound=!sound;$('sndBtn').textContent='Sound: '+(sound?'on
 initStockfish();$('voiceBtn').textContent='Voice: '+(voiceOn?'on':'off');
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=fillVoices;
 evBanner();
+setView(view);
 try{const j=new URLSearchParams(location.search).get('join');if(j){openOnline();$('jcode').value=j.toUpperCase();setTimeout(()=>joinGame(j),400)}}catch(e){}
 </script>
 </body>
