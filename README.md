@@ -29,3 +29,6 @@ On special dates (New Year, Spectacular Spring on 1 May, Easter, Awesome Autumn 
 
 ## Board views
 The **View** button under the board switches between **Flat**, **Tilt** (the board leans back and the pieces stand up) and **3D** (a real 3D board you can spin with a finger or the mouse, and zoom with a pinch or the scroll wheel). Tap or click a square in any view to play. If a device cannot run real 3D, the game stays on Tilt instead. Your choice is remembered.
+
+## Fun Mode
+A separate mode on the main menu. Play the computer or a friend on the same device, with original character sets (Super Heroes, Dragons and Wizards, Dino Rumble). Every capture is a comic book battle with a burst, a word like POW! and a shake. Each player starts with one Knockout Card (removes any enemy piece except the king and queen) and one Shield Card (protects one of your pieces for 3 turns). You also earn Shield Cards by making the first capture of a game, and when your shield blocks a Knockout. Capture 5 pieces to earn a Super Queen card, which attacks any one enemy piece except the king. Using a card uses your turn.

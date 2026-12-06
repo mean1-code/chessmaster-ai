@@ -64,6 +64,20 @@ button,.sq{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #board.tilt .sq{transform-style:preserve-3d}
 #board.tilt .pc,#board.tilt .tok{transform:translateY(-14%) rotateX(-46deg);transform-origin:50% 100%;filter:drop-shadow(0 8px 4px rgba(0,0,0,.55))}
 #board3d{--s:min(92vw,68vh,560px);width:var(--s);height:var(--s);margin:0 auto;border-radius:6px;touch-action:none;cursor:grab}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.pow{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) rotate(-8deg);font:900 clamp(3rem,16vw,6.5rem) Impact,"Arial Black","Trebuchet MS",sans-serif;color:#ffd166;-webkit-text-stroke:3px #14161c;paint-order:stroke fill;text-shadow:5px 5px 0 #ff2e4d,9px 9px 0 #14161c;letter-spacing:.02em;white-space:nowrap}
+.burst{position:absolute;left:50%;top:38%;width:min(90vw,420px);aspect-ratio:1;transform:translate(-50%,-50%);background:#ff2e4d;clip-path:polygon(50% 0%,61% 18%,80% 8%,78% 30%,100% 32%,84% 50%,100% 68%,78% 70%,80% 92%,61% 82%,50% 100%,39% 82%,20% 92%,22% 70%,0% 68%,16% 50%,0% 32%,22% 30%,20% 8%,39% 18%)}
+.burst.in{background:#ffd166;width:min(70vw,320px)}
+.fxcap{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:#fff;color:#14161c;border:4px solid #14161c;border-radius:6px;padding:.3rem .9rem;font:700 1.1rem "Trebuchet MS",sans-serif;box-shadow:5px 5px 0 #14161c;max-width:90vw;text-align:center}
+@keyframes popin{0%{transform:translate(-50%,-50%) scale(.2) rotate(-25deg);opacity:0}30%{transform:translate(-50%,-50%) scale(1.25) rotate(-8deg);opacity:1}100%{transform:translate(-50%,-50%) scale(1) rotate(-8deg);opacity:1}}
+@keyframes shake{0%,100%{transform:translate(0,0)}20%{transform:translate(-9px,5px)}40%{transform:translate(8px,-6px)}60%{transform:translate(-6px,-4px)}80%{transform:translate(6px,5px)}}
+@media (prefers-reduced-motion:no-preference){.pow,.burst{animation:popin .45s ease-out both}.shaking{animation:shake .4s linear}}
+.cards{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center;margin:.5rem 0}
+.cards button{font-size:.95rem;padding:.5rem .8rem;border-width:3px}
+.cards button.armed{background:var(--gold);color:#14161c;border-color:#14161c}
+.cards button:disabled{opacity:.4}
+.cards .cw{border-color:var(--teal)}.cards .cb{border-color:var(--purple)}
+.shield-ring{box-shadow:inset 0 0 0 4px #4aa8ff,inset 0 0 14px 3px rgba(74,168,255,.8)}
 .credit{text-align:center;color:var(--dim);font-size:.85rem;margin-top:1.8rem;line-height:1.5}
 .mb{--s:min(80vw,320px);width:var(--s);height:var(--s);margin:.8rem auto;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border:2px solid var(--line);border-radius:6px;overflow:hidden}
 .setgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem;margin:1rem 0}
@@ -94,6 +108,7 @@ input[type=range]{accent-color:var(--teal);width:100%}
   <div class="menu">
     <button onclick="openSetup('ai')">Play vs AI<small>Five levels, from Starter to Master</small></button>
     <button onclick="openSetup('two')">Two Player<small>Share one device</small></button>
+    <button onclick="openFun()" style="border-left-color:var(--gold)">Fun Mode<small>Comic book battles, power cards and hero sets</small></button>
     <button onclick="openOnline()">Online Game<small>Play a friend on another device, anywhere</small></button>
     <button onclick="show('coachMenu');$('pts').textContent='Points: '+points">Coach Mode<small>Lessons, puzzles and a coach that helps as you play</small></button>
     <button onclick="openSets()">Chess Sets<small>Pick your pieces and preview sets you can earn</small></button>
@@ -130,6 +145,19 @@ input[type=range]{accent-color:var(--teal);width:100%}
     <button class="go" id="evOpen" onclick="evOpenDoor()">Open the door!</button>
   </div>
   <div class="row" style="justify-content:center"><button onclick="show('menu')">Back to menu</button></div>
+</section>
+
+<section id="funSetup" class="screen">
+  <h2>Fun Mode</h2>
+  <p class="sub" style="text-align:left">Every capture is a comic book battle! Each player starts with a Knockout Card and a Shield Card, and you can earn more.</p>
+  <div class="opts">
+    <label>Play against<select id="fopp"><option value="ai">The computer</option><option value="two">A friend on this device</option></select></label>
+    <label>Computer level<select id="flevel"><option value="0">Starter</option><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option><option value="4">Master</option></select></label>
+    <label>Your colour<select id="fcol"><option value="w">White</option><option value="b">Black</option></select></label>
+    <label>Fun Mode pieces<select id="fset"></select></label>
+    <label>Board view<select id="fview"><option value="3d">3D (spin the board)</option><option value="tilt">Tilt</option><option value="flat">Flat</option></select></label>
+  </div>
+  <div class="row"><button class="go" onclick="startFun()">Start Fun Mode</button><button onclick="show('menu')">Back</button></div>
 </section>
 
 <section id="sets" class="screen">
@@ -192,6 +220,7 @@ input[type=range]{accent-color:var(--teal);width:100%}
   <div id="board3d" style="display:none" aria-label="3D chess board. Drag to turn it, pinch or scroll to zoom."></div>
   <div class="bar"><span id="botName"></span><span class="clock" id="clkBot"></span></div>
   <div id="coach" aria-live="polite"></div>
+  <div id="cards" class="cards" style="display:none"></div>
   <div class="row" id="revRow"><button id="revBtn" class="go" onclick="reverseBad()" style="display:none">Reverse my move</button><button id="keepBtn" onclick="keepBad()" style="display:none">Keep it</button></div>
   <div id="status" aria-live="polite"></div>
   <div id="moves">No moves yet.</div>
@@ -229,20 +258,20 @@ const $=id=>document.getElementById(id);
 const GLYPH={p:'\u265F\uFE0E',n:'\u265E',b:'\u265D',r:'\u265C',q:'\u265B',k:'\u265A'};
 const LEVELS=[{n:'Starter',skill:0,ms:60,depth:1,rand:.5},{n:'Easy',skill:4,ms:100,depth:1,rand:.15},
   {n:'Medium',skill:9,ms:250,depth:2,rand:0},{n:'Hard',skill:15,ms:600,depth:2,rand:0},{n:'Master',skill:20,ms:1200,depth:3,rand:0}];
-let coach={w:0,b:0},sug=null,fb='',badPending=null,okMove=null,drill=null,dl=[],di=0,mode='ai',game,sel=null,human='w',lvl=LEVELS[2],clocks={w:0,b:0},tick=null,over=false,sound=true,thinking=false,last=null;
+let fun=null,funStarting=false,coach={w:0,b:0},sug=null,fb='',badPending=null,okMove=null,drill=null,dl=[],di=0,mode='ai',game,sel=null,human='w',lvl=LEVELS[2],clocks={w:0,b:0},tick=null,over=false,sound=true,thinking=false,last=null;
 
 let points=0;try{points=+localStorage.getItem('cm_points')||0}catch(e){}
 let curSet='classic',prevId='classic',done=[],vName='',vRate=1;
 try{curSet=localStorage.getItem('cm_set')||'classic';done=JSON.parse(localStorage.getItem('cm_done')||'[]');vName=localStorage.getItem('cm_vname')||'';vRate=+localStorage.getItem('cm_vrate')||1}catch(e){}
 function solo(){return mode==='ai'||mode==='online'}
 function show(id){if(id==='menu')setTimeout(()=>evBanner(),0);document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
-function openSetup(m,coachOn){mode=m;$('setupTitle').textContent=m==='ai'?(coachOn?'Play with the coach':'Play vs AI'):'Two Player';
+function openSetup(m,coachOn){fun=null;cardsUI();mode=m;$('setupTitle').textContent=m==='ai'?(coachOn?'Play with the coach':'Play vs AI'):'Two Player';
   $('lvlWrap').style.display=$('colWrap').style.display=m==='ai'?'grid':'none';
   $('cbWrap').style.display=m==='ai'?'none':'grid';
   $('cwWrap').querySelector('span').textContent=m==='ai'?'Coach for you':'Coach for White';
   $('cbWrap').querySelector('span').textContent='Coach for Black';
   $('coachW').value=coachOn?'2':'0';$('coachB').value='0';show('setup')}
-function quit(){clearInterval(tick);if(mode==='online')closeOnline();show('menu')}
+function quit(){clearInterval(tick);fun=null;cardsUI();if(mode==='online')closeOnline();show('menu')}
 
 /* ---------- Stockfish (loaded from CDN, with a built-in fallback) ---------- */
 let sf=null,sfReady=false,sfCb=null;
@@ -286,6 +315,7 @@ function fallbackMove(l=lvl){
 
 /* ---------- Game flow ---------- */
 function startGame(){
+  if(!funStarting)fun=null;
   game=new Chess();sel=null;over=false;thinking=false;last=null;sfCb=null;
   lvl=LEVELS[+$('level').value];human=mode==='ai'?$('color').value:'w';
   if(mode==='ai'){const on=+$('coachW').value;coach={w:human==='w'?on:0,b:human==='b'?on:0}}
@@ -349,12 +379,15 @@ function render(){
   else if(!over)$('status').textContent=thinking?'AI is thinking...':(turn==='w'?'White':'Black')+' to move'+(inCheck?' - check!':'');
   renderClocks();
   $('revBtn').style.display=$('keepBtn').style.display=badPending?'':'none';
+  if(fun){cardsUI();document.querySelectorAll('#board .sq').forEach(d=>{const q=(d.getAttribute('aria-label')||'').split(' ')[0];if(q&&shieldedAt(q))d.classList.add('shield-ring')})}
   if(view==='3d')render3D();
 }
 function clickSq(name){
   if(over||thinking||(solo()&&game.turn()!==human)||(mode==='drill'&&drill.done)||badPending)return;
+  if(fun&&fun.armed){funCardClick(name);return}
   const p=game.get(name);
-  if(sel){
+  if(fun&&sel){const mv=game.moves({square:sel,verbose:true}).find(x=>x.to===name);if(mv){sel=null;doFunMove(mv);return}}
+  if(sel&&!fun){
     if(game.moves({square:sel,verbose:true}).some(x=>x.to===name)){
       const track=mode!=='drill'&&coach[game.turn()];
       const trusted=!!(track&&okMove&&okMove.fen===game.fen()&&okMove.from===sel&&okMove.to===name);
@@ -383,9 +416,12 @@ function afterMove(m,hold){
 }
 function aiTurn(){
   thinking=true;render();
-  engineMove(m=>{thinking=false;if(over)return;const r=game.move(m);if(r){afterMove(r);coachTurn()}else render()});
+  engineMove(m=>{thinking=false;if(over)return;
+    if(fun){const all=game.moves({verbose:true}),mv=all.find(x=>x.from===m.from&&x.to===m.to)||all[0];if(mv)doFunMove(mv,true);else render();return}
+    const r=game.move(m);if(r){afterMove(r);coachTurn()}else render()});
 }
 function undo(){
+  if(fun)return;
   if(badPending){reverseBad();return}
   if(mode==='online')return;
   if(thinking||!game.history().length)return;
@@ -499,7 +535,7 @@ function hint(){
     if(!mv)return;sel=mv.from;okMove={from:mv.from,to:mv.to,fen:game.fen()};say('Try '+mv.san+'. '+why(mv));render()},20,800,LEVELS[4]);
 }
 function showPts(){try{localStorage.setItem('cm_points',points)}catch(e){}}
-function startDrills(type){dl=DRILLS.filter(d=>d.t===type);di=0;mode='drill';loadDrill()}
+function startDrills(type){fun=null;dl=DRILLS.filter(d=>d.t===type);di=0;mode='drill';loadDrill()}
 function loadDrill(){
   drill={...dl[di],type:dl[di].t,done:false};badPending=null;
   game=new Chess(drill.fen);sel=null;over=false;thinking=false;last=null;clearInterval(tick);
@@ -659,6 +695,7 @@ function onData(d){
   else if(d.t==='rematchYes')newOnline();
 }
 function startOnlineGame(col,moves,cl,coachLvl){
+  fun=null;
   const resync=!!(moves&&moves.length);
   mode='online';human=col;lvl=LEVELS[2];
   game=new Chess();(moves||[]).forEach(m=>game.move({from:m.from,to:m.to,promotion:m.promotion||'q'}));
@@ -840,6 +877,118 @@ function bind3d(){
   c.addEventListener('wheel',e=>{e.preventDefault();T3.rad=cl(T3.rad*(1+e.deltaY*.001),8,22)},{passive:false});
 }
 
+
+/* ---------- Fun Mode ---------- */
+const FUNSETS=[
+{id:'heroes',name:'Super Heroes',desc:'Original caped heroes. Pawns are Sidekicks, the king is Captain Chess.',sym:{p:'\u{1F9B8}',n:'\u{1F9B9}',b:'\u{1F6E1}\u{FE0F}',r:'\u{1F3D9}\u{FE0F}',q:'\u{1F4AB}',k:'\u{1F31F}'},light:'#ffd166',dark:'#d6453d',wc:'#fff3c4',bc:'#1d3f8f',words:['POW!','BAM!','ZAP!','WHAM!','KAPOW!','BOOM!'],cap:['The hero swoops in!','Super punch!','Captain Chess strikes!']},
+{id:'dragons',name:'Dragons and Wizards',desc:'Pawns are baby dragons, the king is the Dragon Lord.',sym:{p:'\u{1F432}',n:'\u{1F9D9}',b:'\u{1F52E}',r:'\u{1F3F0}',q:'\u{1F9DD}',k:'\u{1F409}'},light:'#9fd8a5',dark:'#3f7a4f',wc:'#eafbe8',bc:'#5b2d8f',words:['ROAR!','FWOOSH!','ZAP!','BOOM!','CRACK!'],cap:['A fireball flies!','A magic spell!','The dragon roars!']},
+{id:'dinos',name:'Dino Rumble',desc:'Pawns are tiny dinos, the king is T. Rex.',sym:{p:'\u{1F995}',n:'\u{1F996}',b:'\u{1F95A}',r:'\u{1F30B}',q:'\u{1F98E}',k:'\u{1F996}'},light:'#e8d28a',dark:'#7a8f3a',wc:'#fff6cc',bc:'#8a4b2a',words:['CHOMP!','STOMP!','ROAR!','SMASH!','BOOM!'],cap:['Big stomp!','A giant chomp!','Dino dust-up!']}
+];
+function funSet(id){return FUNSETS.find(x=>x.id===id)||FUNSETS[0]}
+function who(c){return c==='w'?'White':'Black'}
+function openFun(){
+  const sl=$('fset');if(!sl.options.length)FUNSETS.forEach(f=>{const o=document.createElement('option');o.value=f.id;o.textContent=f.name+': '+f.desc;sl.appendChild(o)});
+  show('funSetup');
+}
+function startFun(){
+  const two=$('fopp').value==='two';funStarting=false;
+  mode=two?'two':'ai';
+  $('level').value=$('flevel').value;$('color').value=$('fcol').value;$('timer').value='0';
+  $('coachW').value='0';$('coachB').value='0';
+  funStarting=false;startGame();
+  fun={two:two,set:$('fset').value,caps:{w:0,b:0},cards:{w:{ko:1,sh:1,sq:0},b:{ko:1,sh:1,sq:0}},shields:[],armed:null,firstCap:false,sqGot:{w:false,b:false}};
+  $('topName').textContent=two?'Player 2 (Black)':LEVELS[+$('flevel').value].n+' AI';
+  $('hintBtn').style.display='none';$('ctRow').style.display='none';$('undoBtn').style.display='none';
+  const v=$('fview').value;setView(v==='3d'&&!can3d()?'tilt':v);
+  render();say('Fun Mode! Every capture is a comic book battle. You start with a Knockout Card and a Shield Card.');
+  if(mode==='ai'&&human==='b')aiTurn();
+}
+function cardsUI(){
+  const c=$('cards');if(!c)return;
+  if(!fun){c.style.display='none';c.innerHTML='';return}
+  if(!fun||mode==='drill'||!game){c.style.display='none';return}
+  c.style.display='';c.innerHTML='';
+  const t=game.turn(),ready=!over&&!thinking;
+  ['w','b'].forEach(col=>{
+    if(mode==='ai'&&col!==human)return;
+    const cs=fun.cards[col],yourTurn=ready&&t===col&&(mode!=='ai'||t===human);
+    [['ko','Knockout',cs.ko,'Remove any enemy piece except the king and queen'],['sh','Shield',cs.sh,'Protect one of your pieces for 3 turns'],['sq','Super Queen',cs.sq,'Fly across the board and attack one enemy piece, not the king']].forEach(([k,n,cnt,tip])=>{
+      const b=document.createElement('button');b.className=col==='w'?'cw':'cb';b.title=tip;
+      b.textContent=(mode==='ai'?'':who(col)+' ')+n+' x'+cnt;
+      b.disabled=!yourTurn||cnt<1;b.setAttribute('aria-label',n+' card. '+tip+'. You have '+cnt);
+      if(fun.armed&&fun.armed.k===k&&fun.armed.c===col)b.classList.add('armed');
+      b.onclick=()=>armCard(col,k);c.appendChild(b)});
+  });
+}
+function armCard(col,k){
+  if(over||thinking||!fun)return;
+  if(fun.armed&&fun.armed.k===k&&fun.armed.c===col){fun.armed=null;say('Card put away.',true);cardsUI();render();return}
+  if(game.turn()!==col||fun.cards[col][k]<1)return;
+  fun.armed={k:k,c:col};sel=null;
+  say(k==='ko'?'Knockout! Tap any enemy piece except the king or queen.':k==='sh'?'Shield! Tap one of your pieces to protect it for 3 turns.':'Super Queen! Tap the enemy piece you want to attack, but not the king. Your queen flies across the board!');
+  cardsUI();render();
+}
+function shieldedAt(q){return !!fun&&fun.shields.some(s=>s.sq===q&&s.left>0)}
+function funCardClick(q){
+  const a=fun.armed,col=a.c,p=game.get(q);
+  if(a.k==='sh'){
+    if(!p||p.color!==col){say('Pick one of your own pieces to shield.',true);return}
+    fun.cards[col].sh--;fun.shields.push({sq:q,col:col,left:3});fun.armed=null;
+    say('Shield up! Your '+PN[p.type]+' is protected for 3 turns.');beep(700,.25);endFunTurn();return}
+  if(!p||p.color===col||p.type==='k'||(a.k==='ko'&&p.type==='q')){say(a.k==='ko'?'Knockouts cannot hit the king or the queen. Pick another piece.':'Pick an enemy piece, but not the king.',true);return}
+  fun.cards[col][a.k]--;fun.armed=null;
+  if(shieldedAt(q)){
+    fun.shields.forEach(s=>{if(s.sq===q)s.left=0});
+    thinking=true;comic('BLOCKED!','The Shield held! No piece was lost.',false,()=>{thinking=false;grantShield(p.color,'The shield held, so here is a new Shield Card!');endFunTurn()});
+    return}
+  thinking=true;
+  battle(a.k==='sq'?'SUPER QUEEN!':'KNOCKOUT!',()=>{thinking=false;removePiece(q);countCapture(col);endFunTurn()});
+}
+function removePiece(q){
+  const fen=game.fen().split(' '),rows=fen[0].split('/'),f=q.charCodeAt(0)-97,r=8-(+q[1]);
+  let row='',i=0;for(const ch of rows[r]){if(/\d/.test(ch)){for(let k=0;k<+ch;k++){row+='1';i++}}else{row+=(i===f?'1':ch);i++}}
+  rows[r]=row.replace(/1+/g,m=>String(m.length));fen[0]=rows.join('/');fen[3]='-';
+  game=new Chess(fen.join(' '));
+}
+function grantShield(col,msg){fun.cards[col].sh++;say(msg)}
+function countCapture(col){
+  fun.caps[col]++;
+  if(!fun.firstCap){fun.firstCap=true;grantShield(col,who(col)+' made the first capture and earned a Shield Card!')}
+  if(fun.caps[col]>=5&&!fun.sqGot[col]){fun.sqGot[col]=true;fun.cards[col].sq++;say(who(col)+' has captured 5 pieces and earned a Super Queen card!')}
+}
+function tickShields(){fun.shields.forEach(s=>{s.left--});fun.shields=fun.shields.filter(s=>s.left>0)}
+function endFunTurn(){
+  const fen=game.fen().split(' ');fen[1]=fen[1]==='w'?'b':'w';fen[3]='-';
+  game=new Chess(fen.join(' '));tickShields();
+  sel=null;sug=null;last=null;render();
+  if(game.game_over()){over=true;$('status').textContent=game.in_checkmate()?'Checkmate! '+who(game.turn()==='w'?'b':'w')+' wins.':'Game over.';cardsUI();return}
+  if(mode==='ai'&&game.turn()!==human&&!over)aiTurn();
+}
+function comic(word,cap,shake,done){
+  const fx=$('fx');fx.innerHTML='';
+  const b=document.createElement('div');b.className='burst';const b2=document.createElement('div');b2.className='burst in';
+  const w=document.createElement('div');w.className='pow';w.textContent=word;
+  const c=document.createElement('div');c.className='fxcap';c.textContent=cap;
+  fx.append(b,b2,w,c);
+  if(shake){const t=$('board3d').style.display!=='none'?$('board3d'):$('board');t.classList.remove('shaking');void t.offsetWidth;t.classList.add('shaking');setTimeout(()=>t.classList.remove('shaking'),500)}
+  beep(180,.18,'square');setTimeout(()=>beep(330,.2,'sawtooth'),120);
+  speak(word.replace('!',''));
+  setTimeout(()=>{fx.innerHTML='';done&&done()},1100);
+}
+function battle(word,done){
+  const S=funSet(fun.set);
+  comic(word||S.words[Math.floor(Math.random()*S.words.length)],S.cap[Math.floor(Math.random()*S.cap.length)],true,done);
+}
+function doFunMove(mv){
+  const cap=!!mv.captured;
+  const apply=()=>{
+    const m=game.move({from:mv.from,to:mv.to,promotion:mv.promotion||'q'});if(!m)return;
+    if(cap)countCapture(m.color);
+    tickShields();sel=null;afterMove(m,false);
+  };
+  if(cap){thinking=true;render();battle(null,()=>{thinking=false;apply()})}else apply();
+}
+
 /* ---------- Chess sets ---------- */
 const SETS=[
 {id:'classic',name:'Classic Modern',cost:0,desc:'Clean, minimal pieces. The default set.',light:'#3a4052',dark:'#262a37'},
@@ -854,7 +1003,7 @@ const SETS=[
 {id:'robot',name:'Robot Rebellion',cost:300,desc:'Friendly robots with a big brain for a queen.',sym:{p:'🔩',n:'🤖',b:'📡',r:'⚙️',q:'🧠',k:'👾'},light:'#5b6770',dark:'#2a3138',wc:'#d5dde3',bc:'#0f766e'}
 ];
 function ink(h){const n=parseInt(h.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return (0.299*r+0.587*g+0.114*b)>150?'#14161c':'#f2f5fb'}
-function setById(id){return SETS.find(x=>x.id===id)||SETS[0]}
+function setById(id){if(fun)return funSet(fun.set);return SETS.find(x=>x.id===id)||SETS[0]}
 function pieceEl(d,p,ST){
   if(ST.sym){const t=document.createElement('span');t.className='tok '+(p.color==='w'?'tw':'tb');t.style.setProperty('--tc',p.color==='w'?ST.wc:ST.bc);t.textContent=ST.sym[p.type];d.appendChild(t)}
   else{const sp=document.createElement('span');sp.className='pc';sp.textContent=GLYPH[p.type];d.appendChild(sp);d.classList.add(p.color==='w'?'pw':'pb')}
@@ -920,5 +1069,6 @@ evBanner();
 setView(view);
 try{const j=new URLSearchParams(location.search).get('join');if(j){openOnline();$('jcode').value=j.toUpperCase();setTimeout(()=>joinGame(j),400)}}catch(e){}
 </script>
+<div id="fx" class="fx" aria-hidden="true"></div>
 </body>
 </html>
